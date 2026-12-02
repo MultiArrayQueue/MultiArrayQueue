@@ -6,9 +6,6 @@ while removing their main drawback: a fixed size.
 The Queue is backed by arrays of Objects with exponentially growing sizes, of which all are in use,
 but only the first one (with initialCapacity) is allocated up-front.
 
-A detailed description is given in [Paper](https://MultiArrayQueue.github.io/Paper_MultiArrayQueue.pdf).
-Performance figures are in the Paper as well.
-
 <img src="https://MultiArrayQueue.github.io/Diagram_MultiArrayQueue.png" height="600">
 
 ## Interactive Simulator
@@ -40,6 +37,12 @@ On top of the Lock-Free Multi-Array Queue, a Wait-Free Multi-Array Queue has bee
 currently only as a model without a "real" implementation:
 
 [Wait-Free Multi-Array Queue](https://github.com/MultiArrayQueue/WaitFreeMultiArrayQueue)
+
+## Papers
+
+[the original Paper that introduces the Multi-Array Queue](https://MultiArrayQueue.github.io/Paper_MultiArrayQueue.pdf)
+
+[follow-up Paper that describes the Lock-Free and Wait-Free Multi-Array Queues](https://MultiArrayQueue.github.io/Paper_LF_WF_MultiArrayQueues.pdf)
 
 ## License
 
