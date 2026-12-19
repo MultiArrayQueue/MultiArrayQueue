@@ -162,6 +162,7 @@ proctype enqueue(bool useStale)
     bool  recheckFromFullyExtended = false;
     byte  rixMaxNew;
     short valueToEnqueue;
+    bool  writerCasAssert;
 
 start_anew : skip;
 
@@ -239,6 +240,7 @@ start_anew : skip;
         extendQueue = false;
         queueIsFull = false;
         queueIsFullCheck = false;
+        writerCasAssert = true;
         byte tmpRix;
 
         writerIx ++;  // prospective move forward
@@ -286,7 +288,10 @@ start_anew : skip;
                         }
                         fi
                     }
-                    :: else;
+                    :: else ->  // same round or the writerRound is older
+                    {
+                        writerCasAssert = false;  // copy of the writer must be outdated, so any writer CAS must fail
+                    }
                     fi
                 }
                 :: else;
@@ -363,7 +368,10 @@ start_anew : skip;
                     }
                     fi
                 }
-                :: else;
+                :: else ->  // same round or the writerRound is older
+                {
+                    writerCasAssert = false;  // copy of the writer must be outdated, so any writer CAS must fail
+                }
                 fi
             }
             fi
@@ -536,6 +544,8 @@ go_forward_done :  // prospective move forward is now done
              && (origWriterRix == writerPositionRix)
              && (origWriterIx == writerPositionIx)) ->
             {
+                assert(writerCasAssert);
+
                 writerPositionFlag = true;  // CAS write part
 
                 // (spot C relevant to lock-freedom, see Paper)
@@ -639,6 +649,8 @@ go_forward_done :  // prospective move forward is now done
              && (origWriterRix == writerPositionRix)
              && (origWriterIx == writerPositionIx)) ->
             {
+                assert(writerCasAssert);
+
                 // check the rounds in a successful CAS
                 if
                 :: ((readerRix == writerRix) && (readerIx < writerIx)) ->
@@ -709,6 +721,7 @@ proctype dequeue()
     short writerIx;
     byte  rixMax;
     short valueDequeued;
+    bool  readerCasAssert;
 
 start_anew : skip;
 
@@ -735,15 +748,26 @@ start_anew : skip;
         assert(writerIx < (FIRST_ARRAY_SIZE << writerRix));
         assert(readerRound <= writerRound);
 
-        // linearization point for Queue empty
-        // if the reader stands on the writer: the Queue is empty
+        readerCasAssert = true;
+
         if
-        :: ((writerRix == readerRix) && (writerIx == readerIx) && (writerRound == readerRound)) ->
+        :: ((writerRix == readerRix) && (writerIx == readerIx)) ->  // if the reader stands on the writer
         {
-            cntDequeueEmpty ++;
-            printf("PID %d found the Queue empty on dequeue\n", _pid);
-            assert(0 == (cntEnqueued - cntDequeued));
-            goto dequeue_done;
+            if
+            :: (writerRound == readerRound) ->  // if in the same round: the Queue is empty
+            {
+                // linearization point for Queue empty
+
+                cntDequeueEmpty ++;
+                printf("PID %d found the Queue empty on dequeue\n", _pid);
+                assert(0 == (cntEnqueued - cntDequeued));
+                goto dequeue_done;
+            }
+            :: else ->  // if the readerRound is older
+            {
+                readerCasAssert = false;  // copy of the reader must be outdated, so the reader CAS must fail
+            }
+            fi
         }
         :: else;
         fi
@@ -881,6 +905,8 @@ go_forward_done :  // prospective move forward is now done
          && (origReaderRix == readerPositionRix)
          && (origReaderIx == readerPositionIx)) ->
         {
+            assert(readerCasAssert);
+
             readerPositionRound = readerRound;  // CAS write part
             readerPositionRix = readerRix;
             readerPositionIx = readerIx;
